@@ -77,9 +77,9 @@ def check_locked(p: Paths) -> None:
             raise PlanViolation(str(exc)) from exc
 
 
-def doc_commit() -> str:
+def doc_commit(doc: Path | None = None) -> str:
     """The commit that last changed the pre-registration. Raises if the file is untracked or has local edits."""
-    rel = DOC.relative_to(REPO).as_posix()
+    rel = (doc or DOC).relative_to(REPO).as_posix()
     def git(*args):
         return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=False)
     if git("ls-files", "--error-unmatch", rel).returncode != 0:

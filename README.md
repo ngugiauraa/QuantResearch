@@ -733,6 +733,19 @@ broker still needs live activation. Start it once with the page's Start button o
 unchanged, the parameters match their lock, the account is a hedging demo, and equity is at least $120,000. Once
 started, the API's `forward-test` thread ticks every 15 s and resumes after restarts. Bars that closed while the
 PC was off are processed on return: their entries are logged as missed (late) and their exits are executed.
+
+**Forward test 002 (Setup 1, demo only).** Setup 1 of the personal playbooks runs alone on the same demo account:
+the rules and the 30- and 60-trade readings are in `docs/forward_test_002.md`, and the code is
+`src/quantresearch/forward/ft002.py`. The signals come from the backtest's own `playbooks.setups.setup1`, run on
+closed live M5 bars. A fingerprint of the rule code is taken at the start, and entries stop if it changes.
+
+It has its own magic number (880102), journal, audit, risk state (`data/app/forward_002_*.sqlite`) and equity. Each
+forward test's `DemoOnlyMt5Broker` sees only its own positions. Start it once from the Forward Test page's "002" tab
+or with `python -m quantresearch.forward.ft002 start`. The API's `forward-test-002` thread then ticks every 15 s.
+`python -m quantresearch.forward.ft002 verify` checks the live signal path against the backtest's recorded signals.
+
+The page's "My trades vs Setup 1" tab stores manual demo trades in `data/app/manual_journal.sqlite` and shows the
+coded Setup 1 for each of those days. The endpoints are `/api/journal/manual` (GET, POST, and DELETE with an id).
 The prediction (the same decision code replayed over the period's M1 bars, observed costs) is recomputed hourly.
 
 **Suggested path:** run read-only with `QR_BROKER=mt5` against a **demo** account, compare spreads and swap, then paper trade, then assisted on demo. Only much later consider real money, and only for a strategy that has passed.

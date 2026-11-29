@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, fmt, useFetch, when } from "@/lib/api";
 import { ValueChart } from "@/components/PriceChart";
 import { Card, ErrorBox, Loading, Notice, Pill, Stat, Table } from "@/components/ui";
+import { Forward002, ManualVsCoded } from "@/sections/ForwardTest002";
 
 const CRITERIA: Record<string, string> = {
   net_positive: "Net positive after real demo costs",
@@ -28,6 +29,20 @@ function criterionValue(key: string, c: any): string {
  * ever sent while MT5 reports a demo account; anything else raises the red alert below and nothing is sent.
  */
 export function ForwardTest() {
+  const [tab, setTab] = useState("001");
+  const TABS: [string, string][] = [["001", "001: seven near-misses"], ["002", "002: Setup 1"], ["manual", "My trades vs Setup 1"]];
+  return (
+    <>
+      <h1>Forward Test</h1>
+      <div className="row form-row">
+        {TABS.map(([k, label]) => <button key={k} className={`btn ${k === tab ? "primary" : ""}`} onClick={() => setTab(k)}>{label}</button>)}
+      </div>
+      {tab === "001" ? <Forward001 /> : tab === "002" ? <Forward002 /> : <ManualVsCoded />}
+    </>
+  );
+}
+
+function Forward001() {
   const f = useFetch("/api/forward", 15000);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,11 +60,10 @@ export function ForwardTest() {
     }
   };
   const live = d?.live, pred = d?.prediction, ev = d?.evaluation;
-  if (f.loading && !d) return <><h1>Forward Test</h1><Loading /></>;
+  if (f.loading && !d) return <Loading />;
 
   return (
     <>
-      <h1>Forward Test</h1>
       <ErrorBox error={f.error ?? error} />
       {d?.alert && (
         <div className="error" role="alert" style={{ fontWeight: 600 }}>

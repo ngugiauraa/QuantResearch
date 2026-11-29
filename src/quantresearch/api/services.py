@@ -66,6 +66,10 @@ class Services:
         self._forward_stop = threading.Event()
         if os.environ.get("QR_FORWARD_TEST", "1") != "0":
             threading.Thread(target=self._forward_loop, name="forward-test", daemon=True).start()
+        # Forward test 002 (Setup 1 alone): same switch, its own worker.
+        self._forward2 = None
+        if os.environ.get("QR_FORWARD_TEST", "1") != "0":
+            threading.Thread(target=self._forward2_loop, name="forward-test-002", daemon=True).start()
 
     def forward_test(self):
         with self.lock:
@@ -74,6 +78,37 @@ class Services:
 
                 self._forward = ForwardTest(self.p)
             return self._forward
+
+    def forward_test_002(self):
+        with self.lock:
+            if self._forward2 is None:
+                from quantresearch.forward.ft002 import ForwardTest002
+
+                self._forward2 = ForwardTest002(self.p)
+            return self._forward2
+
+    def manual_journal(self):
+        with self.lock:
+            if getattr(self, "_manual", None) is None:
+                from quantresearch.forward.manual import ManualJournal
+
+                self._manual = ManualJournal(self.p.app / "manual_journal.sqlite")
+                self._manual_cache = {}
+            return self._manual
+
+    def manual_compare(self) -> dict:
+        import pandas as pd
+
+        from quantresearch.forward.manual import compare, frames_source
+
+        j = self.manual_journal()
+        test = self.forward_test_002()
+        return compare(j.all(), self.p, frames_source(test), test.closed(), pd.Timestamp.now(tz="UTC"), self._manual_cache)
+
+    def _forward2_loop(self) -> None:
+        from quantresearch.forward.ft002 import loop
+
+        loop(self.forward_test_002(), self._forward_stop)
 
     def _forward_loop(self) -> None:
         from quantresearch.forward.runner import loop

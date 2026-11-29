@@ -50,6 +50,17 @@ class ForwardNote(BaseModel):
     note: str = ""
 
 
+class ManualTrade(BaseModel):
+    date: str
+    time_ny: str
+    setup: str = "Setup 1"
+    entry: float
+    stop: float
+    target: float | None = None
+    result_r: float
+    notes: str = ""
+
+
 class OrderBody(BaseModel):
     side: int = Field(ge=-1, le=1)
     lots: float = Field(gt=0)
@@ -482,6 +493,47 @@ def create_app(services: Services | None = None) -> FastAPI:
         out = svc.forward_test().clear_alert(body.note)
         svc._cache.pop("forward_status", None)
         return ok(out)
+
+    # ------------------------------------------------------------ forward test 002 (Setup 1, MT5 demo only)
+    @app.get("/api/forward2")
+    def forward2_status():
+        return ok(svc.cached("forward2_status", 10.0, lambda: svc.forward_test_002().status()))
+
+    @app.post("/api/forward2/start")
+    def forward2_start():
+        from quantresearch.forward.plan import PlanViolation
+
+        try:
+            record = svc.forward_test_002().start()
+        except PlanViolation as exc:
+            raise HTTPException(409, str(exc)) from exc
+        svc._cache.pop("forward2_status", None)
+        return ok({"started": record})
+
+    @app.post("/api/forward2/clear-alert")
+    def forward2_clear_alert(body: ForwardNote):
+        out = svc.forward_test_002().clear_alert(body.note)
+        svc._cache.pop("forward2_status", None)
+        return ok(out)
+
+    # ------------------------------------------------------------ manual demo trades vs the coded Setup 1
+    @app.get("/api/journal/manual")
+    def manual_trades():
+        return ok(svc.manual_compare())
+
+    @app.post("/api/journal/manual")
+    def manual_add(body: ManualTrade):
+        try:
+            row = svc.manual_journal().add(body.date, body.time_ny, body.setup, body.entry, body.stop, body.target, body.result_r, body.notes)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return ok({"added": row})
+
+    @app.delete("/api/journal/manual/{trade_id}")
+    def manual_delete(trade_id: int):
+        if not svc.manual_journal().delete(trade_id):
+            raise HTTPException(404, "No such manual trade")
+        return ok({"deleted": trade_id})
 
     @app.get("/api/research/experiments")
     def experiments():
