@@ -173,7 +173,7 @@ The result is frozen in the journal when it is reached, and recorded below.
 
 ## Start
 
-(Filled in at start: date and time UTC, commit hash, rule fingerprint, starting equity.)
+Started 2026-11-29T09:22:03.116090+00:00 UTC from commit 6f1c9d45ea8a, rule code fingerprint 3997a35ae159, starting equity 1,000,000.00 XAUUSDm on ExnessKE-MT5Trial10.
 
 ## Result
 
