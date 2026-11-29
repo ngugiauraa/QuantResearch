@@ -82,6 +82,27 @@ def test_a_demo_account_can_trade_without_the_live_switch(monkeypatch):
     assert b.market_order(1, 0.1, 1990.0).ok and len(fake.sent) == 1 and fake.sent[0]["magic"] == plan.MAGIC and refused == []
 
 
+def test_each_test_sees_only_its_own_positions_and_equity():
+    b, fake, _, _ = demo_broker(0)
+    pos = lambda ticket, magic: SimpleNamespace(ticket=ticket, type=0, volume=3.0, price_open=2000.0, sl=1990.0, tp=0.0, profit=-50.0, comment="", magic=magic)
+    fake.open = [pos(1, plan.MAGIC), pos(2, plan.MAGIC + 1)]  # The second belongs to another forward test.
+    assert [p.ticket for p in b.positions()] == [1]
+    assert b.account().equity == 1_000_000.0
+    b.own_equity = lambda: (990_000.0, 995_000.0)
+    assert b.account().equity == 990_000.0 and b.account().balance == 995_000.0 and b.raw_account().equity == 1_000_000.0
+
+
+def test_the_risk_check_counts_only_this_tests_positions():
+    b, fake, _, _ = demo_broker(0)
+    other = [SimpleNamespace(ticket=k, type=0, volume=2.0, price_open=2000.0, sl=1990.0, tp=0.0, profit=0.0, comment="", magic=plan.MAGIC + 1) for k in range(10)]
+    fake.open = other  # 20 lots and 10 positions of another test: above 001's 5-lot and 7-position limits.
+    risk = RiskEngine(plan.limits(), RiskState(), news_schedule=lambda: [])
+    router = OrderRouter(b, risk, AuditLog(), Mode.PAPER, clock=lambda: pd.Timestamp("2026-12-01 10:00", tz="UTC").to_pydatetime())
+    from quantresearch.execution.router import OrderRequest
+    res = router.submit(OrderRequest(1, 0.1, 2000.3, 1975.0, 2050.0, "fwd1:test", 10.0))
+    assert res.status == "sent", res.message
+
+
 def test_the_live_router_is_untouched():
     from quantresearch.execution.mt5_adapter import Mt5Broker
 

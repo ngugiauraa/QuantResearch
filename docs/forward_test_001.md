@@ -110,6 +110,12 @@ test with more capital at risk on demo". It does not mean live trading.
 
 Started 2026-11-28T09:18:30.444094+00:00 UTC from commit 40534c879991, starting demo equity 1,000,000.00 XAUUSDm on ExnessKE-MT5Trial10.
 
+Amendment 2026-11-29, approved by the trader before any trade was taken: forward test 002 (Setup 1) shares this demo
+account. So that neither test's trades count against the other's limits, the demo-only broker now returns only
+positions carrying this test's magic number (880101), and the risk engine and sizing read this test's own equity:
+the starting equity plus this test's own closed and open P&L. The limits' numbers and every strategy rule are
+unchanged. The account's raw equity is still sampled and shown.
+
 ## Result
 
 (Filled in once, at the evaluation date.)

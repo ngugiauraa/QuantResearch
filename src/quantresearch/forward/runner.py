@@ -72,7 +72,17 @@ class ForwardTest:
             self._broker = DemoOnlyMt5Broker(symbol=symbol, credentials=load_mt5_credentials(), audit=self.audit.write)
             self._broker.connect()
         self._broker.on_refused = self._refused
+        if hasattr(self._broker, "own_equity"):
+            self._broker.own_equity = self._own_equity if self.journal.get("start") else None
         return self._broker
+
+    def _own_equity(self) -> tuple[float, float]:
+        """This test's own book, so the risk checks and sizing never see forward test 002's trades (approved 2026-11-29)."""
+        start = float(self.journal.get("start")["equity"])
+        closed = sum((t["profit"] or 0) + (t["commission"] or 0) + (t["swap"] or 0) for t in self.journal.trades("closed"))
+        tickets = {t["ticket"] for t in self.journal.trades("open")}
+        floating = sum(float(getattr(q, "profit", 0.0)) for q in self._broker.positions() if int(q.ticket) in tickets)
+        return start + closed + floating, start + closed
 
     @property
     def router(self) -> OrderRouter:
@@ -242,7 +252,8 @@ class ForwardTest:
         prev = self.journal.get("sampled_at")
         if prev and (now - pd.Timestamp(prev)).total_seconds() < EQUITY_EVERY_S:
             return
-        acct = self.broker.account()
+        b = self.broker
+        acct = b.raw_account() if hasattr(b, "raw_account") else b.account()
         self.journal.sample(now.isoformat(), float(acct.equity), pf.ledger_equity(float(start["equity"])), float(acct.balance))
         self.journal.set("sampled_at", now.isoformat())
 

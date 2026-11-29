@@ -5,12 +5,18 @@ Anything other than ACCOUNT_TRADE_MODE_DEMO, including a contest account, a miss
 the order, writes `forward_test_real_account_refused` to the audit log and calls `on_refused`, which raises the
 dashboard alert and pauses the test. There is no override. QR_LIVE_ENABLED and live activation play no part: this
 broker never uses the live path, and the live path never uses this broker.
+
+Isolation (approved 2026-11-29, when forward test 002 joined 001 on the same demo account): `positions()` returns
+only positions carrying this broker's magic number, and once a test has started it supplies `own_equity`, so the
+router's risk checks and the sizing see that test's own book (its start equity plus its own closed and open P&L),
+never the other test's trades. `raw_account()` is the account as MT5 reports it.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Callable
 
-from quantresearch.execution.broker import OrderResult
+from quantresearch.execution.broker import AccountInfo, BrokerPosition, OrderResult
 from quantresearch.execution.mt5_adapter import Mt5Broker
 from quantresearch.forward import plan
 
@@ -28,6 +34,24 @@ class DemoOnlyMt5Broker(Mt5Broker):
         super().__init__(*args, **kwargs)
         self.orders_enabled = True
         self.on_refused = on_refused or (lambda data: None)
+        self.own_equity: Callable[[], tuple[float, float]] | None = None  # (equity, balance) of this test alone
+
+    def positions(self) -> list[BrokerPosition]:
+        """This test's positions only: the ones carrying its magic number."""
+        self.ensure_connected()
+        rows = self.mt5.positions_get(symbol=self.symbol_name) or ()
+        return [BrokerPosition(r.ticket, 1 if r.type == self.mt5.POSITION_TYPE_BUY else -1, r.volume, r.price_open,
+                               r.sl or None, r.tp or None, r.profit, r.comment) for r in rows if getattr(r, "magic", None) == self.magic]
+
+    def raw_account(self) -> AccountInfo:
+        return super().account()
+
+    def account(self) -> AccountInfo:
+        acct = super().account()
+        if self.own_equity is None:
+            return acct
+        equity, balance = self.own_equity()
+        return replace(acct, equity=float(equity), balance=float(balance))
 
     def _kind(self, info) -> str:
         mode = getattr(info, "trade_mode", None)
